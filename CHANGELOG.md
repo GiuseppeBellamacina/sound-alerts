@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4
+
+- **Fixed**: the permission sound rang in auto mode again. The mode read from the transcript is only written per prompt and can be out of date. Now the engine's own signal decides: `tool.judge` fires only when auto mode's classifier is about to answer a call, so a permission ask for a call that was judged stays silent. The permission sound waits 400 ms for it (the transcript check stays as a second guard). `/alert log` says "judged by the auto-mode classifier".
+
 ## 0.9.3
 
 - **Fixed**: the turn that hits a usage limit also ends as an error, and both `limit` and `error` played. Now only `limit` is heard, at once and with no waiting: when a turn ends as an error the plugin asks the usage the session reports and, failing that, the last reply in the transcript (`scripts/limit.ps1` / `limit.sh`, like the permission mode), and compares that window and its reset with what it already said. A limit said in this turn is not said twice; if you write again with the limit already reached, `error` plays as before.

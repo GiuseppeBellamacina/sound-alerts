@@ -30,7 +30,7 @@ Then `/reload-plugins` (or start a new session). Try it: `/alert play done`.
 | --- | --- | --- |
 | `done` | Claude finished its turn (not when you interrupt it) | the plugin |
 | `question` | Claude asks you a question (`AskUserQuestion`) | the plugin |
-| `permission` | a permission prompt waits for you; **silent in Claude's auto mode**, where the classifier answers (the mode is read from the session's transcript) | the plugin |
+| `permission` | a permission prompt waits for you; **silent in Claude's auto mode**, where the classifier answers (told by the engine's `tool.judge`, and by the session's transcript) | the plugin |
 | `plan` | a plan waits for your approval | the plugin |
 | `task-done` | a background task finished (**muted** at first: `/alert unmute task-done`) | the plugin |
 | `agent-done` | a subagent finished (**muted** at first: `/alert unmute agent-done`) | the plugin |

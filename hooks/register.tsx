@@ -24,6 +24,8 @@ const lastAt = new Map<string, number>()
 let lastByClaude = 0
 /** A player may run as long as its longest clip: Windows plays an mp3 for at most 30 seconds, plus its start. */
 const PLAYER_TIMEOUT_MS = 40_000
+/** The calls auto mode's classifier was asked about: their permission ask is answered without a person. */
+const judged = new Set<string>()
 let testing = false
 let promptChecked = false
 // The turn each used-up window was said in: the turn that hits a limit ends as an error too, and only the limit is heard for it.
@@ -392,10 +394,22 @@ export const register: Register = on => {
       const approver = (e as { approver?: string }).approver
       if (name) {
         note(`${name} asked by ${e.tool}: approver ${approver ?? 'none'}, decision ${out.decision}`)
-        later($, 0, () => sound($, name, e.tool))
+        // A permission waits a moment: in auto mode `tool.judge` follows the check at once, and then the classifier answers, not a person.
+        const id = e.tool_use_id
+        later($, name === 'permission' ? 400 : 0, async () => {
+          if (name === 'permission' && judged.delete(id)) return void note(`permission: ${e.tool} judged by the auto-mode classifier, silent`)
+          return sound($, name, e.tool)
+        })
       }
     }
     return out
+  })
+
+  // Fires only when auto mode is about to ask its classifier about a call: the call's ask is not for a person.
+  on('tool.judge', async ($, e, next) => {
+    judged.add(e.tool_use_id)
+    if (judged.size > 100) judged.delete(judged.values().next().value!)
+    return next(e)
   })
 
   on('tool.call', async ($, e, next) => {

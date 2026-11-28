@@ -243,6 +243,25 @@ test('the permission sound reads the mode from the transcript: nothing in auto m
   expect(log).toMatch(/permission: mode unknown/)
 })
 
+test('a permission the auto-mode classifier is asked about (tool.judge) stays silent, whatever the transcript says', async ($, on) => {
+  const { played, clock, session } = engine(on)
+  session.mode = 'default'
+  // The engine under the plugin: in auto mode a judge follows the check of the same call.
+  on('tool.check', async ($$, e) => {
+    const ask = JSON.stringify(e).includes('ASK')
+    if (ask && JSON.stringify(e).includes('CLASSIFIER')) await $$.tool.judge({ ...e, tool_use_id: e.tool_use_id! } as never)
+    return { decision: ask ? ('ask' as const) : ('allow' as const) }
+  })
+  on('tool.judge', () => ({ decision: 'allow' as const }))
+  await start($)
+  await call($, 'Bash', { command: 'ASK CLASSIFIER' })
+  await clock.advance(2_000)
+  expect(played()).toEqual([])
+  await call($, 'Bash', { command: 'ASK person' })
+  await clock.advance(2_000)
+  expect(played()).toEqual(['soft/permission'])
+})
+
 test('a test command that exits 0 plays tests-pass, one that fails plays tests-fail, other commands play nothing', async ($, on) => {
   const { played, clock } = engine(on)
   await start($)
