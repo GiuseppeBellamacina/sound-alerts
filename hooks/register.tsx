@@ -66,6 +66,18 @@ async function save($: EngineInterface, s: AlertSettings) {
   }
 }
 
+/**
+ * A change of the plugin's settings reloads the module (the engine does it for any userConfig row), which would drop the answer of a command
+ * still running. So a command answers first and writes after, from a timer, and only the rows it changed (two quick commands do not undo each other).
+ */
+function saveAfterAnswer($: EngineInterface, before: AlertSettings, after: AlertSettings) {
+  later($, 0, async () => {
+    for (const key of CONFIG_KEYS) {
+      if (configValue(key, after) !== configValue(key, before)) await $.config.set({ key: `${$.plugin.name}.${key}`, value: configValue(key, after) })
+    }
+  })
+}
+
 async function presetFolders($: EngineInterface, base: string): Promise<string[]> {
   const list = await $.fs.list(base).catch(() => [])
   return list.filter(e => e.kind === 'dir' && isPresetName(e.name)).map(e => e.name)
@@ -262,7 +274,7 @@ async function command($: EngineInterface, args: string): Promise<string> {
       return describe(s)
     case 'on':
     case 'off':
-      await save($, { ...s, enabled: verb.toLowerCase() === 'on' })
+      saveAfterAnswer($, s, { ...s, enabled: verb.toLowerCase() === 'on' })
       return `Sounds ${verb.toLowerCase()}.`
     case 'presets': {
       const list = await presets($)
@@ -272,7 +284,7 @@ async function command($: EngineInterface, args: string): Promise<string> {
       const name = rest[0] ?? ''
       const found = (await presets($)).find(p => p.name.toLowerCase() === name.toLowerCase())
       if (!found) return `No preset "${name}". /alert presets lists them.`
-      await save($, { ...s, preset: found.name })
+      saveAfterAnswer($, s, { ...s, preset: found.name })
       return `Preset ${found.name}.`
     }
     case 'new': {
@@ -293,7 +305,7 @@ async function command($: EngineInterface, args: string): Promise<string> {
       if (rest[1]?.toLowerCase() !== 'yes') return `This deletes the folder ${folder} (${count} files).${found.bundled ? ` The bundled ${found.name} stays.` : ''}\nTo go on: /alert remove ${found.name} yes`
       if (!(await removeFolder($, folder))) return `Could not delete ${folder}: delete it yourself.`
       // The preset in use is gone: the default takes its place.
-      if (s.preset === found.name && !found.bundled) await save($, { ...s, preset: DEFAULTS.preset })
+      if (s.preset === found.name && !found.bundled) saveAfterAnswer($, s, { ...s, preset: DEFAULTS.preset })
       return `Removed ${folder}.${s.preset === found.name && !found.bundled ? ` Preset ${DEFAULTS.preset} is in use now.` : ''}`
     }
     case 'sounds': {
@@ -348,19 +360,19 @@ async function command($: EngineInterface, args: string): Promise<string> {
       const bad = names.filter(n => !isSound(n))
       if (!names.length || bad.length) return bad.length ? `No sound "${bad[0]}". /alert sounds lists them.` : `Usage: /alert ${verb.toLowerCase()} <sound>...`
       const muted = verb.toLowerCase() === 'mute' ? [...new Set([...s.muted, ...names])] : s.muted.filter(m => !names.includes(m))
-      await save($, { ...s, muted })
+      saveAfterAnswer($, s, { ...s, muted })
       return `Muted: ${muted.join(', ') || 'none'}.`
     }
     case 'notice': {
       const v = rest[0]?.toLowerCase()
       if (v !== 'on' && v !== 'off') return `The notice with what played is ${s.notice ? 'on' : 'off'}: /alert notice on | off`
-      await save($, { ...s, notice: v === 'on' })
+      saveAfterAnswer($, s, { ...s, notice: v === 'on' })
       return `The notice with what played is ${v}.`
     }
     case 'claude': {
       const v = rest[0]?.toLowerCase()
       if (v !== 'on' && v !== 'off') return `Claude may play sounds itself: ${s.claude ? 'yes' : 'no'}. /alert claude on | off`
-      await save($, { ...s, claude: v === 'on' })
+      saveAfterAnswer($, s, { ...s, claude: v === 'on' })
       return `Claude ${v === 'on' ? 'may' : 'may not'} play sounds itself.`
     }
     case 'log':

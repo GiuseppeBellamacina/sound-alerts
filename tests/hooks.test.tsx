@@ -79,11 +79,34 @@ function engine(on: On, system: 'Windows_NT' | 'Darwin' | 'Linux' = 'Windows_NT'
   })
   // What the player was asked to play, as `preset/sound`.
   const played = () => runs.map(argv => /presets[/]([\w-]+)[/]([\w-]+)[.](wav|mp3)$/.exec(norm(argv.at(-1)!))?.slice(1, 3).join('/') ?? argv.join(' '))
+  current = clock
   return { files, runs, clock, played, registered, notices, session, timeouts, config }
 }
 
-const cmd = async ($: Engine, args: string) =>
-  ((await $.command.run({ command: 'alert', args, origin: { kind: 'composer' } } as never)) as { text?: string }).text ?? ''
+// The setting page reloads the module when a row changes: a command that wrote it before answering lost its answer ("no command.run hook answered it").
+test('a command answers before its setting is written, and the setting follows', async ($, on) => {
+  const { config, clock } = engine(on)
+  await start($)
+  expect(await answer($, 'preset retro')).toBe('Preset retro.')
+  expect(config['sound-alerts.preset']).toBe('soft')
+  await clock.advance(1)
+  expect(config['sound-alerts.preset']).toBe('retro')
+  // Two quick commands: the second does not put the first one's setting back.
+  await answer($, 'notice off')
+  await answer($, 'preset soft')
+  await clock.advance(1)
+  expect(config['sound-alerts.notice']).toBe(false)
+  expect(config['sound-alerts.preset']).toBe('soft')
+})
+
+// A command answers first and writes its setting from a timer (a settings change reloads the module and would drop the answer): the helper lets that timer run.
+let current: { advance: (ms: number) => Promise<void> } | undefined
+const answer = async ($: Engine, args: string) => ((await $.command.run({ command: 'alert', args, origin: { kind: 'composer' } } as never)) as { text?: string }).text ?? ''
+const cmd = async ($: Engine, args: string) => {
+  const text = await answer($, args)
+  await current?.advance(1)
+  return text
+}
 const start = ($: Engine) => $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
 const done = ($: Engine, extra: Record<string, unknown> = {}) =>
   $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', ...extra } as never)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1
+
+- **Fixed**: `/alert preset <name>` (and `on`, `off`, `mute`, `unmute`, `notice`, `claude`) printed "sound-alerts registered /alert but no command.run hook answered it" even though the setting was saved. A change of a row of the settings page reloads the plugin, which dropped the answer of the command still running. Now the command answers first and writes the setting right after, and only the rows it changed, so two quick commands do not undo each other.
+
 ## 0.10.0
 
 - **A settings page**: the gear next to the plugin in `/plugin` (and the rows in `/config`) now holds the settings: sounds on, preset, muted sounds (one line of names), quiet permission in auto mode (new: switch it off to hear the permission sound there too), whether Claude may play sounds, and the notice with what played. They are `userConfig` fields in `plugin.json`, read live: a change there is heard at once.
