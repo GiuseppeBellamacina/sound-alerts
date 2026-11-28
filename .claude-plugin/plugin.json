@@ -1,7 +1,7 @@
 {
   "name": "sound-alerts",
   "displayName": "Sound Alerts",
-  "version": "0.9.4",
+  "version": "0.10.0",
   "description": "Notification sounds for Claude Code: when Claude finishes, asks you something, needs a permission, runs tests or hits a limit. Presets of your own are folders of .wav files.",
   "author": {
     "name": "Giuseppe Bellamacina",
@@ -10,5 +10,50 @@
   "homepage": "https://github.com/GiuseppeBellamacina/sound-alerts",
   "repository": "https://github.com/GiuseppeBellamacina/sound-alerts",
   "license": "MIT",
-  "keywords": ["sound", "notification", "alert", "audio", "productivity", "mod"]
+  "keywords": [
+    "sound",
+    "notification",
+    "alert",
+    "audio",
+    "productivity",
+    "mod"
+  ],
+  "userConfig": {
+    "enabled": {
+      "type": "boolean",
+      "title": "Sounds on",
+      "description": "The master switch: off, nothing plays (the same as /alert off).",
+      "default": true
+    },
+    "preset": {
+      "type": "string",
+      "title": "Preset",
+      "description": "The set of sounds to use: soft, retro, or the name of a folder of yours in ~/.claude/sound-alerts/presets (/alert presets lists them, /alert new makes one).",
+      "default": "soft"
+    },
+    "muted": {
+      "type": "string",
+      "title": "Muted sounds",
+      "description": "Sounds that stay silent, separated by commas. The cases: done, question, permission, plan, task-done, agent-done, tests-pass, tests-fail, error, limit-5h, limit-week, limit, context-full, start, success, warning, attention (/alert sounds says when each plays).",
+      "default": "start, task-done, agent-done"
+    },
+    "quietAuto": {
+      "type": "boolean",
+      "title": "Quiet permission in auto mode",
+      "description": "No permission sound while Claude's auto mode answers the prompts by itself: nobody is asked, so there is nothing to wait for.",
+      "default": true
+    },
+    "claude": {
+      "type": "boolean",
+      "title": "Claude may play sounds",
+      "description": "Let Claude play success, warning, attention, tests-pass and tests-fail itself, with its own tool.",
+      "default": true
+    },
+    "notice": {
+      "type": "boolean",
+      "title": "Notice with what played",
+      "description": "Show a small notice with the preset and the file each time a sound plays, e.g. \"soft: done.wav played\".",
+      "default": true
+    }
+  }
 }

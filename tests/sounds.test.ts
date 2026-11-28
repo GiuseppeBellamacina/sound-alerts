@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { DEFAULTS, NAMES, SOUNDS, isPresetName, isSound, isTestCommand, limitSounds, pickVariant, playerArgv, readSettings, testOutcome, variantsOf } from '../hooks/sounds'
+import { DEFAULTS, NAMES, SOUNDS, isPresetName, isSound, isTestCommand, limitSounds, pickVariant, playerArgv, readConfig, readSettings, testOutcome, variantsOf } from '../hooks/sounds'
 
 test('every case of sound is listed once, with who plays it', async () => {
   expect(new Set(NAMES).size).toBe(NAMES.length)
@@ -18,7 +18,7 @@ test('a preset name is a folder name and nothing else', async () => {
 
 test('the settings read back keep only what is valid', async () => {
   expect(readSettings(undefined)).toEqual(DEFAULTS)
-  expect(readSettings({ enabled: false, preset: 'pippo', muted: ['done', 'nope', 3], claude: false })).toEqual({ enabled: false, preset: 'pippo', muted: ['done'], claude: false, notice: true })
+  expect(readSettings({ enabled: false, preset: 'pippo', muted: ['done', 'nope', 3], claude: false })).toEqual({ enabled: false, preset: 'pippo', muted: ['done'], claude: false, notice: true, quietAuto: true })
   expect(readSettings({ preset: '../evil', enabled: 'yes' }).preset).toBe('soft')
   expect(DEFAULTS.muted).toEqual(['start', 'task-done', 'agent-done'])
 })
@@ -192,4 +192,11 @@ test('a test run behind a pipe or || is judged by its output, since the status i
 test('a test runner is named where a command starts, not anywhere in the line', async () => {
   for (const no of ['echo pytest', 'pip install pytest', 'npm install jest', 'ls | grep pytest', 'python -c "import pytest"']) expect(isTestCommand(no)).toBe(false)
   for (const yes of ['cd app && pytest', 'uv run pytest -q', 'npx vitest run', 'python -m pytest']) expect(isTestCommand(yes)).toBe(true)
+})
+
+test('the settings page keeps only what is valid: muted is a line of sound names', async () => {
+  expect(readConfig({ enabled: false, preset: ' pippo ', muted: 'Done, nope; start  plan', claude: 'x', quietAuto: false })).toEqual({
+    enabled: false, preset: 'pippo', muted: ['done', 'start', 'plan'], claude: true, notice: true, quietAuto: false,
+  })
+  expect(readConfig({ preset: '../x', muted: 3 })).toEqual(DEFAULTS)
 })

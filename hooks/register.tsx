@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { DEFAULTS, NAMES, SOUNDS, isPresetName, isSound, isTestCommand, limitArgv, limitSounds, modeArgv, parseLimitRow, windowKey, pickVariant, playerArgv, readSettings, testOutcome, variantsOf } from './sounds'
+import { CONFIG_KEYS, DEFAULTS, NAMES, SOUNDS, configValue, readConfig, isPresetName, isSound, isTestCommand, limitArgv, limitSounds, modeArgv, parseLimitRow, windowKey, pickVariant, playerArgv, readSettings, testOutcome, variantsOf } from './sounds'
 import type { AlertSettings, System } from './sounds'
 
 // The guidance lives in the tool's description: it reaches the model whatever other plugins do to the prompt.
@@ -51,8 +51,20 @@ const later = ($: EngineInterface, ms: number, fn: () => Promise<unknown>) => $.
 
 // ---- settings and presets ----------------------------------------------------------------------
 
-const load = async ($: EngineInterface) => readSettings(await $.store.get('settings'))
-const save = ($: EngineInterface, s: AlertSettings) => $.store.set('settings', s)
+// The settings are the plugin's page in /plugin and /config (userConfig in plugin.json): read live, and /alert writes through the same rows.
+async function load($: EngineInterface): Promise<AlertSettings> {
+  const prefix = `${$.plugin.name}.`
+  const values: Record<string, unknown> = {}
+  for (const row of await $.config.list()) if (row.key.startsWith(prefix)) values[row.key.slice(prefix.length)] = row.value
+  return readConfig(values)
+}
+
+async function save($: EngineInterface, s: AlertSettings) {
+  const now = await load($)
+  for (const key of CONFIG_KEYS) {
+    if (configValue(key, s) !== configValue(key, now)) await $.config.set({ key: `${$.plugin.name}.${key}`, value: configValue(key, s) })
+  }
+}
 
 async function presetFolders($: EngineInterface, base: string): Promise<string[]> {
   const list = await $.fs.list(base).catch(() => [])
@@ -197,7 +209,7 @@ async function sound($: EngineInterface, name: string, why: string, force = fals
     lastAt.set(name, now)
   }
   // In auto mode the classifier answers a permission: nobody is asked, so nothing sounds.
-  if (name === 'permission' && !force) {
+  if (name === 'permission' && !force && s.quietAuto) {
     const mode = await permissionMode($)
     note(`permission: mode ${mode ?? 'unknown'}`)
     if (mode === 'auto') return 'auto mode'
@@ -224,7 +236,7 @@ async function sound($: EngineInterface, name: string, why: string, force = fals
 // ---- the command and Claude's tool -----------------------------------------------------------
 
 const describe = (s: AlertSettings) =>
-  `sound-alerts is ${s.enabled ? 'on' : 'off'}; preset ${s.preset}; muted: ${s.muted.join(', ') || 'none'}; Claude may play sounds itself: ${s.claude ? 'yes' : 'no'}.`
+  `sound-alerts is ${s.enabled ? 'on' : 'off'}; preset ${s.preset}; muted: ${s.muted.join(', ') || 'none'}; Claude may play sounds itself: ${s.claude ? 'yes' : 'no'}. These are also on the plugin's settings page (the gear in /plugin).`
 
 const HELP = [
   '/alert                          how it is set',
@@ -378,6 +390,12 @@ export const register: Register = on => {
     const reg = (await $.tool.register(TOOL_SPEC).catch(() => undefined)) as { tool?: string } | undefined
     toolName = reg?.tool ?? `mcp__${$.plugin.name}__${TOOL_SPEC.name}`
     await $.command.register({ name: 'alert', description: 'sound-alerts: notification sounds, in presets you can make yourself' })
+    // Settings kept by an earlier version (in the store) move to the page once.
+    const old = await $.store.get('settings')
+    if (old && !(await $.store.get('migrated'))) {
+      await $.store.set('migrated', true)
+      await save($, readSettings(old)).catch(err => note(`could not move the old settings: ${String(err)}`))
+    }
     void sound($, 'start', 'session start')
     return next(e)
   })
@@ -397,7 +415,7 @@ export const register: Register = on => {
         // A permission waits a moment: in auto mode `tool.judge` follows the check at once, and then the classifier answers, not a person.
         const id = e.tool_use_id
         later($, name === 'permission' ? 400 : 0, async () => {
-          if (name === 'permission' && judged.delete(id)) return void note(`permission: ${e.tool} judged by the auto-mode classifier, silent`)
+          if (name === 'permission' && judged.delete(id) && (await load($)).quietAuto) return void note(`permission: ${e.tool} judged by the auto-mode classifier, silent`)
           return sound($, name, e.tool)
         })
       }

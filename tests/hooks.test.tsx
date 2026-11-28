@@ -9,9 +9,14 @@ const USER = 'C:/Users/test/.claude/sound-alerts/presets'
 const norm = (p: string) => p.replaceAll('\\', '/')
 
 // The engine beneath the plugin: every player run lands in `runs`, and the bundled presets exist as files.
-function engine(on: On, system: 'Windows_NT' | 'Darwin' | 'Linux' = 'Windows_NT') {
+function engine(on: On, system: 'Windows_NT' | 'Darwin' | 'Linux' = 'Windows_NT', store: Record<string, unknown> = {}) {
   const clock = mock.clock(on, { now: 1_000_000 })
-  mock.store(on)
+  mock.store(on, store)
+  // The plugin's settings page (userConfig): the rows start at the manifest's defaults, and a set changes them.
+  // These are the defaults of plugin.json's userConfig.
+  const config: Record<string, unknown> = { 'sound-alerts.enabled': true, 'sound-alerts.preset': 'soft', 'sound-alerts.muted': 'start, task-done, agent-done', 'sound-alerts.quietAuto': true, 'sound-alerts.claude': true, 'sound-alerts.notice': true }
+  on('config.list', () => ({ value: Object.entries(config).map(([key, value]) => ({ key, label: key, kind: 'toggle', value })) }) as never)
+  on('config.set', (_, e) => ((config[e.key] = e.value), { value: e.value }) as never)
   mock.env(on, system === 'Windows_NT' ? { USERPROFILE: 'C:/Users/test', OS: 'Windows_NT' } : { HOME: '/home/test' })
   const files: Record<string, string> = {}
   const runs: string[][] = []
@@ -74,7 +79,7 @@ function engine(on: On, system: 'Windows_NT' | 'Darwin' | 'Linux' = 'Windows_NT'
   })
   // What the player was asked to play, as `preset/sound`.
   const played = () => runs.map(argv => /presets[/]([\w-]+)[/]([\w-]+)[.](wav|mp3)$/.exec(norm(argv.at(-1)!))?.slice(1, 3).join('/') ?? argv.join(' '))
-  return { files, runs, clock, played, registered, notices, session, timeouts }
+  return { files, runs, clock, played, registered, notices, session, timeouts, config }
 }
 
 const cmd = async ($: Engine, args: string) =>
@@ -91,7 +96,7 @@ test('the command is alert and the tool is registered, and nothing plays at the 
   await clock.advance(100)
   expect(registered).toEqual(['alert'])
   expect(played()).toEqual([])
-  expect(await cmd($, '')).toBe('sound-alerts is on; preset soft; muted: start, task-done, agent-done; Claude may play sounds itself: yes.')
+  expect(await cmd($, '')).toBe("sound-alerts is on; preset soft; muted: start, task-done, agent-done; Claude may play sounds itself: yes. These are also on the plugin's settings page (the gear in /plugin).")
 })
 
 test('the start sound plays once it is unmuted', async ($, on) => {
@@ -258,6 +263,40 @@ test('a permission the auto-mode classifier is asked about (tool.judge) stays si
   await clock.advance(2_000)
   expect(played()).toEqual([])
   await call($, 'Bash', { command: 'ASK person' })
+  await clock.advance(2_000)
+  expect(played()).toEqual(['soft/permission'])
+})
+
+test('the settings page rules: a change there is heard at once, /alert writes through the same rows, an old store moves over', async ($, on) => {
+  const { played, clock, config } = engine(on, 'Windows_NT', { settings: { enabled: true, preset: 'retro', muted: ['done', 'start'], claude: false, notice: true } })
+  await start($)
+  // The settings kept by an earlier version are on the page now.
+  expect(config['sound-alerts.preset']).toBe('retro')
+  expect(config['sound-alerts.muted']).toBe('done, start')
+  expect(config['sound-alerts.claude']).toBe(false)
+  await done($)
+  await clock.advance(2_000)
+  expect(played()).toEqual([])
+  // A change in the menu: unmute done, switch preset.
+  config['sound-alerts.muted'] = ''
+  config['sound-alerts.preset'] = 'soft'
+  await done($, { turnId: 't2' })
+  await clock.advance(2_000)
+  expect(played()).toEqual(['soft/done'])
+  // The command writes the page's rows.
+  await cmd($, 'mute question plan')
+  expect(config['sound-alerts.muted']).toBe('question, plan')
+  await cmd($, 'off')
+  expect(config['sound-alerts.enabled']).toBe(false)
+})
+
+test('quiet permission in auto mode can be switched off on the page', async ($, on) => {
+  const { played, clock, session, config } = engine(on)
+  on('tool.check', (_, e) => ({ decision: JSON.stringify(e).includes('ASK') ? ('ask' as const) : ('allow' as const) }))
+  await start($)
+  session.mode = 'auto'
+  config['sound-alerts.quietAuto'] = false
+  await call($, 'Bash', { command: 'ASK one' })
   await clock.advance(2_000)
   expect(played()).toEqual(['soft/permission'])
 })

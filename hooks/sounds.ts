@@ -41,9 +41,29 @@ export type AlertSettings = {
   claude: boolean
   /** Show a small notice with what played: `meme: success-02.mp3 played`. */
   notice: boolean
+  /** No permission sound in auto mode, where the classifier answers and nobody is asked. */
+  quietAuto: boolean
 }
 
-export const DEFAULTS: AlertSettings = { enabled: true, preset: 'soft', muted: ['start', 'task-done', 'agent-done'], claude: true, notice: true }
+export const DEFAULTS: AlertSettings = { enabled: true, preset: 'soft', muted: ['start', 'task-done', 'agent-done'], claude: true, notice: true, quietAuto: true }
+
+/** The fields of the plugin's settings page (`userConfig` in plugin.json, the gear in /plugin and /config). */
+export const CONFIG_KEYS = ['enabled', 'preset', 'muted', 'claude', 'notice', 'quietAuto'] as const
+
+/** What a field holds on the settings page: the muted sounds are one line of names. */
+export const configValue = (key: (typeof CONFIG_KEYS)[number], s: AlertSettings) => (key === 'muted' ? s.muted.join(', ') : s[key])
+
+/** The settings from the values of the page's rows, keeping only what is valid. */
+export function readConfig(v: Record<string, unknown>): AlertSettings {
+  return {
+    enabled: typeof v.enabled === 'boolean' ? v.enabled : DEFAULTS.enabled,
+    preset: typeof v.preset === 'string' && isPresetName(v.preset.trim()) ? v.preset.trim() : DEFAULTS.preset,
+    muted: typeof v.muted === 'string' ? [...new Set(v.muted.split(/[\s,;]+/).map(x => x.toLowerCase()).filter(isSound))] : DEFAULTS.muted,
+    claude: typeof v.claude === 'boolean' ? v.claude : DEFAULTS.claude,
+    notice: typeof v.notice === 'boolean' ? v.notice : DEFAULTS.notice,
+    quietAuto: typeof v.quietAuto === 'boolean' ? v.quietAuto : DEFAULTS.quietAuto,
+  }
+}
 
 /** A preset name is a folder name: letters, digits, dash and underscore, so no path can come out of it. */
 export const isPresetName = (name: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(name)
@@ -57,6 +77,7 @@ export function readSettings(stored: unknown): AlertSettings {
     muted: Array.isArray(s.muted) ? s.muted.filter((x): x is string => typeof x === 'string' && isSound(x)) : DEFAULTS.muted,
     claude: typeof s.claude === 'boolean' ? s.claude : DEFAULTS.claude,
     notice: typeof s.notice === 'boolean' ? s.notice : DEFAULTS.notice,
+    quietAuto: DEFAULTS.quietAuto,
   }
 }
 

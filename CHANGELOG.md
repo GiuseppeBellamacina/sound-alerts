@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- **A settings page**: the gear next to the plugin in `/plugin` (and the rows in `/config`) now holds the settings: sounds on, preset, muted sounds (one line of names), quiet permission in auto mode (new: switch it off to hear the permission sound there too), whether Claude may play sounds, and the notice with what played. They are `userConfig` fields in `plugin.json`, read live: a change there is heard at once.
+- `/alert` writes the same rows (`/alert preset retro`, `/alert mute done` change the page, and the page changes what `/alert` says), so there is one place for the settings and no two that disagree. The settings an earlier version kept in the store move to the page once, at the first session.
+
 ## 0.9.4
 
 - **Fixed**: the permission sound rang in auto mode again. The mode read from the transcript is only written per prompt and can be out of date. Now the engine's own signal decides: `tool.judge` fires only when auto mode's classifier is about to answer a call, so a permission ask for a call that was judged stays silent. The permission sound waits 400 ms for it (the transcript check stays as a second guard). `/alert log` says "judged by the auto-mode classifier".

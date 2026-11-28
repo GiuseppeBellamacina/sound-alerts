@@ -8,6 +8,10 @@ It plays sounds and nothing else: no network, no notification windows, no files 
 - A preset of your own is a folder of `.wav` or `.mp3` files named like the ones below. Make a folder called `pippo`, put sounds in it, `/alert preset pippo`. Give a sound several files and one is picked at random each time.
 - Windows is the system it was built and tried on. macOS and Linux are written and tested against stand-ins for the system's players, not yet on real machines.
 
+## Settings
+
+The gear next to the plugin in `/plugin` (or the rows under the plugin in `/config`) holds the settings: sounds on or off, the preset (`soft`, `retro`, or a folder of yours), the muted sounds, quiet permission in auto mode, whether Claude may play sounds itself, and the small notice with what played. `/alert` changes the same rows: there is one set of settings.
+
 ## Install
 
 ```text
