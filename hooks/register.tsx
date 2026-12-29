@@ -52,30 +52,40 @@ const later = ($: EngineInterface, ms: number, fn: () => Promise<unknown>) => $.
 // ---- settings and presets ----------------------------------------------------------------------
 
 // The settings are the plugin's page in /plugin and /config (userConfig in plugin.json): read live, and /alert writes through the same rows.
+// Outside a terminal (VS Code, the SDK) $.config.list() holds no plugin rows: the values are `options` from register,
+// and what /alert changes is kept in the store, for as long as the option it replaced stays the same.
+// shortcut: a change made there is not seen in a terminal; drop the store once the engine lists the rows everywhere.
+let options: Record<string, unknown> = {}
+type Override = { value: unknown; over: unknown }
+const overrides = async ($: EngineInterface) => ((await $.store.get('overrides')) ?? {}) as Record<string, Override>
+
 async function load($: EngineInterface): Promise<AlertSettings> {
   const prefix = `${$.plugin.name}.`
-  const values: Record<string, unknown> = {}
+  const values: Record<string, unknown> = { ...options }
+  for (const [key, o] of Object.entries(await overrides($))) if (o.over === (options[key] ?? null)) values[key] = o.value
   for (const row of await $.config.list()) if (row.key.startsWith(prefix)) values[row.key.slice(prefix.length)] = row.value
   return readConfig(values)
 }
 
-async function save($: EngineInterface, s: AlertSettings) {
-  const now = await load($)
+/** Writes the settings that differ between two readings. */
+async function write($: EngineInterface, before: AlertSettings, after: AlertSettings) {
   for (const key of CONFIG_KEYS) {
-    if (configValue(key, s) !== configValue(key, now)) await $.config.set({ key: `${$.plugin.name}.${key}`, value: configValue(key, s) })
+    const value = configValue(key, after)
+    if (value === configValue(key, before)) continue
+    const row = `${$.plugin.name}.${key}`
+    if ((await $.config.list()).some(r => r.key === row)) await $.config.set({ key: row, value })
+    else await $.store.set('overrides', { ...(await overrides($)), [key]: { value, over: options[key] ?? null } })
   }
 }
+
+const save = async ($: EngineInterface, s: AlertSettings) => write($, await load($), s)
 
 /**
  * A change of the plugin's settings reloads the module (the engine does it for any userConfig row), which would drop the answer of a command
  * still running. So a command answers first and writes after, from a timer, and only the rows it changed (two quick commands do not undo each other).
  */
 function saveAfterAnswer($: EngineInterface, before: AlertSettings, after: AlertSettings) {
-  later($, 0, async () => {
-    for (const key of CONFIG_KEYS) {
-      if (configValue(key, after) !== configValue(key, before)) await $.config.set({ key: `${$.plugin.name}.${key}`, value: configValue(key, after) })
-    }
-  })
+  later($, 0, () => write($, before, after))
 }
 
 async function presetFolders($: EngineInterface, base: string): Promise<string[]> {
@@ -397,7 +407,8 @@ async function answerTool($: EngineInterface, input: Record<string, unknown>): P
 
 // ---- the module ----------------------------------------------------------------------------------
 
-export const register: Register = on => {
+export const register: Register = (on, opts) => {
+  options = { ...opts }
   on('session.start', async ($, e, next) => {
     const reg = (await $.tool.register(TOOL_SPEC).catch(() => undefined)) as { tool?: string } | undefined
     toolName = reg?.tool ?? `mcp__${$.plugin.name}__${TOOL_SPEC.name}`

@@ -653,3 +653,16 @@ test('the log tells what played and what did not', async ($, on) => {
   expect(await cmd($, 'log')).toMatch(/done \(turn\): ok:played[\s\S]*question \(by hand\): ok:played/)
   expect(await cmd($, 'wat')).toMatch(/\/alert on \| off/)
 })
+
+// VS Code and the SDK: $.config.list() holds no plugin rows.
+test('with no config rows the options are read and /alert keeps its change', { options: { preset: 'retro' } }, async ($, on) => {
+  const { config, clock, played } = engine(on)
+  for (const key of Object.keys(config)) delete config[key]
+  await start($)
+  expect(await answer($, 'play done')).toBe('Played done.')
+  expect(played().at(-1)).toBe('retro/done')
+  await answer($, 'preset soft')
+  await clock.advance(10)
+  await answer($, 'play done')
+  expect(played().at(-1)).toBe('soft/done')
+})

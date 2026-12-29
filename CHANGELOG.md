@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2
+
+- **Fixed**: in VS Code and other sessions without a terminal the settings were ignored (the preset was always `soft`) and `/alert preset <name>` failed with `no /config row with key sound-alerts.preset`. The engine lists no plugin rows there: the settings are now read from the plugin's options, and `/alert` keeps what you change in the plugin's store.
+
 ## 0.10.1
 
 - **Fixed**: `/alert preset <name>` (and `on`, `off`, `mute`, `unmute`, `notice`, `claude`) printed "sound-alerts registered /alert but no command.run hook answered it" even though the setting was saved. A change of a row of the settings page reloads the plugin, which dropped the answer of the command still running. Now the command answers first and writes the setting right after, and only the rows it changed, so two quick commands do not undo each other.
